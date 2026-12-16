@@ -8,6 +8,8 @@
 
 ### [Launch the verified production system →](https://rollforward-engine.onrender.com)
 
+<sub>The first load takes about 15 seconds while the free server wakes up. After that it is fast.</sub>
+
 [![Verification](https://github.com/ReaperXD67/rollforward-optimistic-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/ReaperXD67/rollforward-optimistic-engine/actions/workflows/ci.yml)
 [![Dependency Security](https://github.com/ReaperXD67/rollforward-optimistic-engine/actions/workflows/dependency-security.yml/badge.svg)](https://github.com/ReaperXD67/rollforward-optimistic-engine/actions/workflows/dependency-security.yml)
 [![Production](https://img.shields.io/badge/production-live-00d084?style=flat-square&logo=render)](https://rollforward-engine.onrender.com)
