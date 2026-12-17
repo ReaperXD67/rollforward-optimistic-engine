@@ -8,7 +8,7 @@ web
 
 ## Users
 
-The primary audience is Anzibloom's technical review team evaluating a Full-stack Engineer assessment. They need to understand the candidate's technical judgment, working style, code quality, and seniority quickly, then inspect the implementation in depth.
+The primary audience is engineers reviewing the project. They need to understand its technical judgment and code quality quickly, then inspect the implementation in depth.
 
 The product's operator persona is a release engineer coordinating multiple production rollouts under latency, partial failure, offline operation, retries, and concurrent writes.
 
@@ -38,7 +38,6 @@ The repository, commit history, reviewer guide, architecture record, threat mode
 - Newer canonical versions synchronize across same-origin tabs.
 - Network behavior is deterministic by seed for reproducible review.
 - The demonstration API uses an in-memory process store by design; durable multi-tenant storage, identity, and authorization are documented production extensions rather than fabricated capabilities.
-- The repository does not contain Anzibloom's private timed starter package.
 
 ## Brand Commitments
 

@@ -80,4 +80,4 @@ The key must equal the command ID. A successful replay returns the original acce
 
 ## Deliberate non-goals
 
-This is a focused public assessment artifact, not a pretend production platform. Browser scenarios are isolated only within one process and expire after inactivity. It does not include identity, durable tenancy, a distributed idempotency store, automatic semantic conflict merging, or a WebSocket service. A production extension would place the same command contract behind authenticated tenant authorization, a transactional database, a shared idempotency index, rate limits, and durable event delivery.
+This is a focused public demo, not a pretend production platform. Browser scenarios are isolated only within one process and expire after inactivity. It does not include identity, durable tenancy, a distributed idempotency store, automatic semantic conflict merging, or a WebSocket service. A production extension would place the same command contract behind authenticated tenant authorization, a transactional database, a shared idempotency index, rate limits, and durable event delivery.

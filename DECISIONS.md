@@ -2,15 +2,15 @@
 
 This file is intentionally written for a technical reviewer. It records the decisions that change behavior, the alternatives considered, and the evidence needed to challenge them.
 
-## D-001 — Choose the Full-stack Engineer assessment
+## D-001 — Build a full-stack project, not a frontend-only one
 
 **Status:** Accepted
 
-**Decision:** Target the Full-stack Engineer track, with Frontend Engineer as the fallback.
+**Decision:** Cover the interface, the API, and the state between them in one project.
 
-The candidate's strongest verifiable work spans both interface and systems concerns: TypeScript/React/Next.js products, Python/FastAPI services, Java APIs, PostgreSQL, Redis, authentication, event-driven integrations, and production runbooks. Anzibloom's published Full-stack focus—end-to-end behavior, optimistic state, APIs, and correctness—has the greatest overlap and therefore the lowest role-inflation risk.
+My strongest verifiable work spans both interface and systems concerns: TypeScript/React/Next.js products, Python/FastAPI services, Java APIs, PostgreSQL, Redis, authentication, event-driven integrations, and production runbooks. A project about end-to-end behavior, optimistic state, APIs, and correctness has the greatest overlap with that work.
 
-The Frontend track is a credible fallback, but its HTML/CSS/JavaScript format narrows the evidence to browser fundamentals. Principal/Staff and architecture tracks create a seniority-claim risk because a case study can overstate influence that a reviewer cannot verify from one repository.
+A frontend-only project would have narrowed the evidence to browser fundamentals.
 
 ## D-002 — Optimize for inspectable correctness, not feature volume
 
@@ -85,14 +85,14 @@ The channel is a latency optimization, not a source of truth. Version monotonici
 
 **Decision:** Validate commands with Zod, require the header idempotency key to equal the command ID, cap JSON bodies, disable framework disclosure, add security headers, and run a locked dependency audit in CI.
 
-Authentication, tenant authorization, rate limiting, and a durable server-side command store are intentionally outside this focused assessment artifact. The [threat model](./docs/THREAT_MODEL.md) makes those production requirements explicit rather than implying the demo already provides them.
+Authentication, tenant authorization, rate limiting, and a durable server-side command store are intentionally outside this focused demo. The [threat model](./docs/THREAT_MODEL.md) makes those production requirements explicit rather than implying the demo already provides them.
 
 ## D-009 — Isolate public demo state without inventing production tenancy
 
 **Status:** Accepted
 **Decision:** A browser-stable scenario UUID selects a private in-process context containing its canonical store, chaos profile, reset generation, replay index, and in-flight command map.
 
-A public assessment cannot use one global demo store: two reviewers would reset or corrupt each other’s evidence. The registry is bounded to 256 least-recently-used contexts, expires idle contexts after 30 minutes, and retains at most 512 settled idempotency results per context. Tabs intentionally share the browser scenario while keeping distinct command identities.
+A public demo cannot use one global store: two reviewers would reset or corrupt each other’s evidence. The registry is bounded to 256 least-recently-used contexts, expires idle contexts after 30 minutes, and retains at most 512 settled idempotency results per context. Tabs intentionally share the browser scenario while keeping distinct command identities.
 
 The alternative—claiming this as tenancy—was rejected. The UUID is not an authentication credential, and process-local state is not durable or horizontally shared. A production design would bind authenticated tenants to transactional storage and a distributed idempotency index; the demo solves concurrent presentation honestly and no more.
 
@@ -105,4 +105,4 @@ The Three.js truth tunnel renders canonical and projected releases as separate l
 
 ## AI assistance disclosure
 
-OpenAI Codex was used for research, implementation assistance, test generation, and documentation. The candidate remains responsible for understanding, validating, and explaining every submitted decision. The final repository will include the exact verification commands and known limitations.
+OpenAI Codex was used for research, implementation assistance, test generation, and documentation. I remain responsible for understanding, validating, and explaining every decision. The final repository will include the exact verification commands and known limitations.

@@ -1,6 +1,6 @@
 # Threat model
 
-ROLLFORWARD is a public assessment artifact. It has a browser client, an HTTP command API, isolated in-memory canonical stores, and a deterministic fault simulator. It is not represented as an authenticated multi-tenant service.
+ROLLFORWARD is a public demo. It has a browser client, an HTTP command API, isolated in-memory canonical stores, and a deterministic fault simulator. It is not represented as an authenticated multi-tenant service.
 
 ## Assets and trust boundaries
 

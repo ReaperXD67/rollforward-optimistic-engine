@@ -25,9 +25,9 @@
 
 <div align="center"><sub>Actual browser capture. One click triggers a real API write, injected 503, bounded retry, and canonical acknowledgement.</sub></div>
 
-## The assessment target
+## What this is
 
-This is the recommended submission for Anzibloom’s **Full-stack Engineer — Optimistic interface coding** assessment. It concentrates the reviewer signal into one system: interface behavior, optimistic state, API design, concurrency control, failure recovery, and technical judgment are all observable in the same action.
+ROLLFORWARD is a release console that updates the screen at once and settles the truth with the server afterwards. Interface behavior, optimistic state, API design, concurrency control, and failure recovery are all observable in the same action.
 
 This is not a dashboard mockup. The command deck is attached to a real Express API and a deterministic network edge. The hero’s **Run the failure path** button executes the same reducer, scheduler, retry policy, and server contract covered by the tests.
 
@@ -157,6 +157,6 @@ The scenario registry is intentionally process-local. A real multi-node product 
 
 ## Scope honesty
 
-The private timed starter package was not accessed or redistributed. This independent proof-of-skill was built from Anzibloom’s public role description so the technical approach can be reviewed before any official timed attempt.
+This is an independent project. The idea came from a public role description for full-stack engineers, and the repository contains no company’s private material.
 
-OpenAI Codex materially assisted with research, implementation, testing, visual review, and documentation. The candidate remains responsible for understanding and defending every submitted decision; the disclosure is repeated in [`DECISIONS.md`](./DECISIONS.md).
+OpenAI Codex materially assisted with research, implementation, testing, visual review, and documentation. I remain responsible for understanding and defending every decision; the disclosure is repeated in [`DECISIONS.md`](./DECISIONS.md).

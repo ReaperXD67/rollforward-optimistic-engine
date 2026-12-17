@@ -10,7 +10,7 @@ interface SessionEntry<T> {
 }
 
 /**
- * A deliberately small in-process LRU/TTL registry for the public assessment demo.
+ * A deliberately small in-process LRU/TTL registry for the public demo.
  * It prevents anonymous visitors from sharing canonical state without pretending to
  * be a durable multi-node database. The deployment contract keeps one process alive.
  */

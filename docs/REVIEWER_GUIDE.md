@@ -1,6 +1,6 @@
 # Reviewer guide
 
-This repository is the recommended proof for the **Full-stack Engineer** assessment. It is intentionally narrow: one optimistic workflow, taken past the happy path until its timing, durability, concurrency, and recovery semantics are inspectable.
+This project is intentionally narrow: one optimistic workflow, taken past the happy path until its timing, durability, concurrency, and recovery semantics are inspectable.
 
 ## The 90-second path
 
@@ -17,7 +17,7 @@ The interface explains the system without DevTools. The code and tests then let 
 
 | Question | Start here |
 | --- | --- |
-| Why this assessment? | [`report-source.md`](../report-source.md) and [`DECISIONS.md`](../DECISIONS.md) |
+| Why is it built this way? | [`DECISIONS.md`](../DECISIONS.md) |
 | What are the invariants? | [`docs/ARCHITECTURE.md`](./ARCHITECTURE.md) |
 | How is speculative state derived? | [`src/domain/engine.ts`](../src/domain/engine.ts) |
 | How are duplicates and stale writes handled? | [`server/app.ts`](../server/app.ts) |
