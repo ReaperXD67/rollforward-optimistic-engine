@@ -1,5 +1,25 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+/** Lets the server handle the next matching request, but keeps its answer from the page until `release` is called. */
+async function holdAnswer(page: Page, url: string) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let markHeld = () => {};
+  const held = new Promise<void>((resolve) => (markHeld = resolve));
+
+  await page.route(
+    url,
+    async (route) => {
+      const response = await route.fetch();
+      markHeld();
+      await released;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  return { held, release };
+}
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -65,6 +85,73 @@ test('makes concurrent optimistic writes converge through explicit conflicts', a
   await expect(
     prism.getByText('server v3'),
   ).toBeVisible();
+});
+
+test('numbers quick commands from the profile pick, not from the server answer', async ({ page }) => {
+  const atlas = page.locator('.release-card').filter({ hasText: 'Atlas search relevance' });
+  const ledger = page.locator('.release-card').filter({ hasText: 'Ledger idempotency keys' });
+  const prism = page.locator('.release-card').filter({ hasText: 'Prism telemetry envelope' });
+  const contention = page.getByRole('button', { name: 'Contention' });
+  const profileChange = await holdAnswer(page, '**/api/chaos');
+
+  await contention.click();
+  await atlas.getByRole('button', { name: 'Advance to deploying' }).click();
+  await ledger.getByRole('button', { name: 'Advance to monitoring' }).click();
+  await expect(page.getByLabel('2 active mutations')).toBeVisible();
+  await expect(page.getByText('Mutation dispatched')).toHaveCount(0);
+
+  profileChange.release();
+  await expect(contention).toHaveAttribute('aria-pressed', 'true');
+  await prism.getByRole('button', { name: 'Advance to verifying' }).click();
+
+  await expect(page.getByText('Stale intent rolled back')).toHaveCount(2, { timeout: 6_000 });
+  await expect(page.getByLabel('0 active mutations')).toBeVisible();
+});
+
+test('gives new commands their own identity after a refresh or a return to a profile', async ({ page }) => {
+  const atlas = page.locator('.release-card').filter({ hasText: 'Atlas search relevance' });
+  await atlas.getByRole('button', { name: 'Advance to deploying' }).click();
+  await expect(atlas.getByText('server v5', { exact: true })).toBeVisible();
+
+  await page.reload();
+  await atlas.getByRole('button', { name: 'Advance to monitoring' }).click();
+  await expect(atlas.getByText('server v6', { exact: true })).toBeVisible();
+
+  for (const name of ['Long tail', 'Calm edge']) {
+    await page.getByRole('button', { name }).click();
+    await expect(page.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+  }
+  await atlas.getByRole('button', { name: 'Advance to complete' }).click();
+  await expect(atlas.getByText('server v7', { exact: true })).toBeVisible();
+});
+
+test('keeps a reset that overtakes a slow first load and a slow profile change', async ({ page }) => {
+  const atlas = page.locator('.release-card').filter({ hasText: 'Atlas search relevance' });
+  const ledger = page.locator('.release-card').filter({ hasText: 'Ledger idempotency keys' });
+  const prism = page.locator('.release-card').filter({ hasText: 'Prism telemetry envelope' });
+  await atlas.getByRole('button', { name: 'Advance to deploying' }).click();
+  await expect(atlas.getByText('server v5', { exact: true })).toBeVisible();
+
+  const firstLoad = await holdAnswer(page, '**/api/snapshot');
+  const profileChange = await holdAnswer(page, '**/api/chaos');
+  await page.reload();
+  await page.getByRole('button', { name: 'Contention' }).click();
+  await Promise.all([firstLoad.held, profileChange.held]);
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await expect(atlas.getByText('server v4', { exact: true })).toBeVisible();
+
+  // Commands work again although both older answers are still missing.
+  await ledger.getByRole('button', { name: 'Advance to monitoring' }).click();
+  await expect(ledger.getByText('server v8', { exact: true })).toBeVisible();
+
+  // Once they arrive, neither may bring the old scenario back.
+  firstLoad.release();
+  profileChange.release();
+  await prism.getByRole('button', { name: 'Advance to verifying' }).click();
+  await expect(prism.getByText('server v3', { exact: true })).toBeVisible();
+  await expect(atlas.getByText('server v4', { exact: true })).toBeVisible();
+  await expect(page.getByText('Scenario reset')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Calm edge' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('propagates newer canonical truth to another tab', async ({ page, context }) => {

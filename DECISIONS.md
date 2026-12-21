@@ -61,7 +61,9 @@ This makes race conditions testable with a deterministic clock and allows motion
 
 Random failures look impressive but produce weak evidence because a reviewer cannot reproduce them. A seed plus transcript turns the demo into an executable incident report.
 
-The outcome lane includes semantic scenario coordinates and the mutation attempt number while the idempotency key remains fixed. This distinction matters: keying a transient failure only by idempotency key would make every retry fail forever. Tab-scoped command IDs prevent two operators from colliding, while the same curated action sequence still produces the same first failure and later recovery on every replay.
+The outcome lane includes semantic scenario coordinates and the mutation attempt number while the idempotency key remains fixed. This distinction matters: keying a transient failure only by idempotency key would make every retry fail forever. Every new command gets its own random ID, so a refresh, a return to an earlier profile, or a second tab can never reuse one, while the same curated action sequence still produces the same first failure and later recovery on every replay.
+
+Picking a profile restarts the command numbers at once, and new commands wait in the outbox until the server has confirmed the profile. Disabling the buttons until then would have been simpler, but it would freeze the interface on a slow network.
 
 ## D-006 — Persist intent, never a half-truth
 
