@@ -41,8 +41,8 @@ The projected layer is derived, never stored. Rollback therefore means changing 
 | I-06 | Ambiguous conflicts are not auto-reapplied | Conflict becomes settled and adopts latest truth | reducer rollback test |
 | I-07 | Interrupted work survives reload | IndexedDB active-mutation journal | outbox round-trip test |
 | I-08 | Cross-tab delivery cannot rewind state | Strictly monotonic version merge | reducer merge test |
-| I-09 | Curated chaos can be replayed exactly without cross-tab ID collisions | Tab-scoped UUIDs and semantic, attempt-sensitive chaos coordinates | identity and chaos tests |
-| I-10 | Reset is a causal boundary | Client epoch and server generation fence | reset race test |
+| I-09 | Curated chaos can be replayed exactly without command ID collisions | A random UUID per command and semantic, attempt-sensitive chaos coordinates | chaos tests, refresh and quick-click browser tests |
+| I-10 | Reset is a causal boundary | Client epoch and server generation fence | reset race test, slow answers browser test |
 | I-11 | Anonymous reviewers cannot mutate one another’s scenario | Browser-stable UUID selects a bounded LRU/TTL server context | API isolation and registry eviction tests |
 
 ## HTTP command contract

@@ -7,7 +7,6 @@ import {
   nextSendableMutations,
   projectReleases,
 } from '../domain/engine';
-import { getClientInstanceId, scenarioUuid } from '../domain/identity';
 import { stages } from '../../shared/stages';
 import { clearOutbox, readOutbox, writeOutbox } from '../storage/outbox';
 
@@ -22,19 +21,21 @@ const defaultChaos: ChaosProfile = {
 export function useRollforwardEngine() {
   const [state, dispatch] = useReducer(engineReducer, initialEngineState);
   const [chaos, setChaosState] = useState(defaultChaos);
+  const [chaosPending, setChaosPending] = useState(false);
   const [loadError, setLoadError] = useState<string>();
   const inFlight = useRef(new Set<string>());
   const retryTimers = useRef(new Map<string, number>());
   const scenarioSequence = useRef(0);
-  const clientInstanceId = useRef(getClientInstanceId());
+  // Goes up with every reset. An answer to a request from before the reset is ignored.
   const runEpoch = useRef(0);
   const channel = useRef<BroadcastChannel>();
 
   useEffect(() => {
     let active = true;
+    const epoch = runEpoch.current;
     Promise.all([getSnapshot(), readOutbox()])
       .then(([snapshot, persistedMutations]) => {
-        if (!active) return;
+        if (!active || epoch !== runEpoch.current) return;
         setChaosState(snapshot.chaos);
         dispatch({ type: 'hydrate', snapshot });
         if (persistedMutations.length) {
@@ -45,7 +46,8 @@ export function useRollforwardEngine() {
         }
       })
       .catch((error: unknown) => {
-        if (active) setLoadError(error instanceof Error ? error.message : 'Unable to load the release snapshot.');
+        if (!active || epoch !== runEpoch.current) return;
+        setLoadError(error instanceof Error ? error.message : 'Unable to load the release snapshot.');
       });
     return () => {
       active = false;
@@ -53,9 +55,11 @@ export function useRollforwardEngine() {
   }, []);
 
   const retryLoad = useCallback(async () => {
+    const epoch = runEpoch.current;
     setLoadError(undefined);
     try {
       const [snapshot, persistedMutations] = await Promise.all([getSnapshot(), readOutbox()]);
+      if (epoch !== runEpoch.current) return;
       setChaosState(snapshot.chaos);
       dispatch({ type: 'hydrate', snapshot });
       if (persistedMutations.length) {
@@ -65,6 +69,7 @@ export function useRollforwardEngine() {
         dispatch({ type: 'restore', mutations: persistedMutations });
       }
     } catch (error: unknown) {
+      if (epoch !== runEpoch.current) return;
       setLoadError(error instanceof Error ? error.message : 'Unable to load the release snapshot.');
     }
   }, []);
@@ -101,6 +106,8 @@ export function useRollforwardEngine() {
 
   const sendable = nextSendableMutations(state);
   useEffect(() => {
+    // Commands stay queued until the server has confirmed a picked profile, so all of them run under it.
+    if (chaosPending) return;
     for (const mutation of sendable) {
       if (inFlight.current.has(mutation.command.id)) continue;
       const latest = state.confirmed[mutation.command.releaseId];
@@ -150,7 +157,7 @@ export function useRollforwardEngine() {
           inFlight.current.delete(mutationId);
         });
     }
-  }, [sendable, state.confirmed]);
+  }, [chaosPending, sendable, state.confirmed]);
 
   const releases = useMemo(() => projectReleases(state), [state]);
 
@@ -165,28 +172,33 @@ export function useRollforwardEngine() {
       payload: Extract<ReleaseCommand, { type: T }>['payload'],
     ): ReleaseCommand => {
       scenarioSequence.current += 1;
-      const sequence = scenarioSequence.current;
       return ({
-        id: scenarioUuid(chaos.seed, sequence, `${clientInstanceId.current}:${release.id}:${type}`),
+        id: crypto.randomUUID(),
         releaseId: release.id,
         type,
         payload,
         actor: 'Aman Kumar',
         createdAt: new Date().toISOString(),
-        scenarioSequence: sequence,
+        scenarioSequence: scenarioSequence.current,
       }) as ReleaseCommand;
     },
-    [chaos.seed],
+    [],
   );
 
   const updateChaos = useCallback(async (profile: ChaosProfile) => {
+    const epoch = runEpoch.current;
     setLoadError(undefined);
+    scenarioSequence.current = 0;
+    setChaosPending(true);
     try {
       const saved = await setChaos(profile);
-      scenarioSequence.current = 0;
+      if (epoch !== runEpoch.current) return;
       setChaosState(saved);
+      setChaosPending(false);
     } catch (error: unknown) {
+      if (epoch !== runEpoch.current) return;
       setLoadError(error instanceof Error ? error.message : 'Unable to update the network profile.');
+      setChaosPending(false);
     }
   }, []);
 
@@ -204,6 +216,9 @@ export function useRollforwardEngine() {
       dispatch({ type: 'reset', snapshot });
     } catch (error: unknown) {
       setLoadError(error instanceof Error ? error.message : 'Unable to reset the scenario.');
+    } finally {
+      // The reset replaces a profile change that is still on its way, so nothing waits for that any more.
+      setChaosPending(false);
     }
   }, []);
 
@@ -229,7 +244,7 @@ export function useRollforwardEngine() {
       if (nextStage === release.stage) return;
 
       const command: ReleaseCommand = {
-        id: scenarioUuid(profile.seed, 1, `${clientInstanceId.current}:${release.id}:move_stage`),
+        id: crypto.randomUUID(),
         releaseId: release.id,
         type: 'move_stage',
         payload: { stage: nextStage },
@@ -240,6 +255,8 @@ export function useRollforwardEngine() {
       dispatch({ type: 'enqueue', command });
     } catch (error: unknown) {
       setLoadError(error instanceof Error ? error.message : 'Unable to start the guided failure scenario.');
+    } finally {
+      setChaosPending(false);
     }
   }, []);
 
