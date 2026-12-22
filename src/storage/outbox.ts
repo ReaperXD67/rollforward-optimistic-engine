@@ -43,9 +43,15 @@ export async function readOutbox(): Promise<MutationRecord[]> {
       request.onerror = () => reject(request.error ?? new Error('Unable to read the mutation outbox.'));
     });
     await transactionComplete(transaction);
+    // Intents come back in the order they were made. scenarioSequence starts again with every profile pick,
+    // so it only decides between two made in the same millisecond.
     return records
       .map(({ mutation }) => ({ ...mutation, status: 'queued' as const, error: undefined }))
-      .sort((left, right) => left.command.scenarioSequence - right.command.scenarioSequence);
+      .sort(
+        (left, right) =>
+          Date.parse(left.command.createdAt) - Date.parse(right.command.createdAt) ||
+          left.command.scenarioSequence - right.command.scenarioSequence,
+      );
   } finally {
     database.close();
   }

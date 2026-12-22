@@ -63,7 +63,7 @@ Random failures look impressive but produce weak evidence because a reviewer can
 
 The outcome lane includes semantic scenario coordinates and the mutation attempt number while the idempotency key remains fixed. This distinction matters: keying a transient failure only by idempotency key would make every retry fail forever. Every new command gets its own random ID, so a refresh, a return to an earlier profile, or a second tab can never reuse one, while the same curated action sequence still produces the same first failure and later recovery on every replay.
 
-Picking a profile restarts the command numbers at once, and new commands wait in the outbox until the server has confirmed the profile. Disabling the buttons until then would have been simpler, but it would freeze the interface on a slow network.
+Picking a profile restarts the command numbers at once, and new commands wait in the outbox until the server has confirmed the profile. Disabling the buttons until then would have been simpler, but it would freeze the interface on a slow network. A load, reset, or guided run that was requested before the pick cannot bring the older profile back.
 
 ## D-006 — Persist intent, never a half-truth
 
@@ -71,7 +71,7 @@ Picking a profile restarts the command numbers at once, and new commands wait in
 
 **Decision:** Persist only unsettled mutation records in IndexedDB and always refresh confirmed state from the API.
 
-If a page closes while a command is in flight, the record is restored to `queued` with the same idempotency key. The server decides whether it is a new write or an idempotent replay. Writes are upserted or deleted individually so an idle tab cannot erase another tab's outbox. Canonical state is not trusted merely because it was cached in a browser.
+If a page closes while a command is in flight, the record is restored to `queued` with the same idempotency key. The server decides whether it is a new write or an idempotent replay. Restored records keep the order in which they were made; their command numbers cannot decide it, because every profile pick starts those numbers again. When a reset fails, the commands it interrupted are sent again the same way. Writes are upserted or deleted individually so an idle tab cannot erase another tab's outbox. Canonical state is not trusted merely because it was cached in a browser.
 
 ## D-007 — Merge cross-tab acknowledgements monotonically
 

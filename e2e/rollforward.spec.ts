@@ -154,6 +154,127 @@ test('keeps a reset that overtakes a slow first load and a slow profile change',
   await expect(page.getByRole('button', { name: 'Calm edge' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('lets a Reset win over a guided run that is still starting', async ({ page }) => {
+  const atlas = page.locator('.release-card').filter({ hasText: 'Atlas search relevance' });
+  const guidedReset = await holdAnswer(page, '**/api/reset');
+  await page.getByRole('button', { name: 'Run the failure path' }).click();
+  await guidedReset.held;
+
+  const resetAnswer = page.waitForResponse('**/api/reset');
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await resetAnswer;
+  guidedReset.release();
+
+  // Once the guided run has ended, nothing of it may remain.
+  await expect(page.getByRole('button', { name: 'Run the failure path' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Calm edge' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('0 active mutations')).toBeVisible();
+  await expect(atlas.getByText('server v4', { exact: true })).toBeVisible();
+
+  await page.reload();
+  await expect(atlas.getByText('server v4', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Calm edge' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('keeps a profile picked while the guided run is still starting', async ({ page }) => {
+  const atlas = page.locator('.release-card').filter({ hasText: 'Atlas search relevance' });
+  const contention = page.getByRole('button', { name: 'Contention' });
+  const guidedReset = await holdAnswer(page, '**/api/reset');
+  await page.getByRole('button', { name: 'Run the failure path' }).click();
+  await guidedReset.held;
+  const picked = page.waitForResponse('**/api/chaos');
+  await contention.click();
+  await picked;
+  guidedReset.release();
+
+  // The pick came last, so the run stops after its reset and sends nothing.
+  await expect(page.getByRole('button', { name: 'Run the failure path' })).toBeEnabled();
+  await expect(contention).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('0 active mutations')).toBeVisible();
+  await expect(atlas.getByText('server v4', { exact: true })).toBeVisible();
+
+  await page.reload();
+  await expect(atlas.getByText('server v4', { exact: true })).toBeVisible();
+  await expect(contention).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('keeps a profile picked while the first load is still on its way', async ({ page }) => {
+  const atlas = page.locator('.release-card').filter({ hasText: 'Atlas search relevance' });
+  const contention = page.getByRole('button', { name: 'Contention' });
+  const firstLoad = await holdAnswer(page, '**/api/snapshot');
+  await page.reload();
+  await firstLoad.held;
+  await contention.click();
+  await expect(contention).toHaveAttribute('aria-pressed', 'true');
+
+  firstLoad.release();
+  await expect(atlas.getByText('server v4', { exact: true })).toBeVisible();
+  await expect(contention).toHaveAttribute('aria-pressed', 'true');
+
+  await page.reload();
+  await expect(atlas.getByText('server v4', { exact: true })).toBeVisible();
+  await expect(contention).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('keeps a profile picked while a Reset is still on its way', async ({ page }) => {
+  const atlas = page.locator('.release-card').filter({ hasText: 'Atlas search relevance' });
+  const contention = page.getByRole('button', { name: 'Contention' });
+  await atlas.getByRole('button', { name: 'Advance to deploying' }).click();
+  await expect(atlas.getByText('server v5', { exact: true })).toBeVisible();
+
+  const slowReset = await holdAnswer(page, '**/api/reset');
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await slowReset.held;
+  const picked = page.waitForResponse('**/api/chaos');
+  await contention.click();
+  await picked;
+  await expect(contention).toHaveAttribute('aria-pressed', 'true');
+
+  slowReset.release();
+  await expect(atlas.getByText('server v4', { exact: true })).toBeVisible();
+  await expect(contention).toHaveAttribute('aria-pressed', 'true');
+
+  await page.reload();
+  await expect(atlas.getByText('server v4', { exact: true })).toBeVisible();
+  await expect(contention).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('keeps offline changes in their order across a profile pick and a refresh', async ({ page }) => {
+  const atlas = page.locator('.release-card').filter({ hasText: 'Atlas search relevance' });
+  const more = page.getByRole('button', { name: /Increase Atlas search relevance/ });
+  await page.getByRole('button', { name: 'Offline', exact: true }).click();
+  await more.click();
+  await more.click();
+  // Any pick starts the command numbers again, even one of the profile already in use.
+  await page.getByRole('button', { name: 'Calm edge' }).click();
+  await more.click();
+  await expect(atlas.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '88');
+
+  await page.reload();
+  await expect(page.getByText('Durable outbox restored')).toBeVisible();
+  await expect(atlas.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '88');
+  await expect(page.getByLabel('0 active mutations')).toBeVisible({ timeout: 10_000 });
+  await expect(atlas.getByText('server v7', { exact: true })).toBeVisible();
+  await expect(atlas.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '88');
+});
+
+test('finishes a command that was on its way when a Reset failed', async ({ page }) => {
+  const atlas = page.locator('.release-card').filter({ hasText: 'Atlas search relevance' });
+  const command = await holdAnswer(page, '**/api/releases/rel-atlas/commands');
+  // Without `times`: a one-time route that finishes while another holds its answer ends that hold too early.
+  await page.route('**/api/reset', (route) => route.abort());
+
+  await atlas.getByRole('button', { name: 'Advance to deploying' }).click();
+  await command.held;
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  command.release();
+
+  await expect(page.getByLabel('0 active mutations')).toBeVisible();
+  await expect(atlas.getByText('server v5', { exact: true })).toBeVisible();
+  await expect(page.getByText('Interrupted intent resent')).toBeVisible();
+});
+
 test('propagates newer canonical truth to another tab', async ({ page, context }) => {
   const peer = await context.newPage();
   await peer.goto('/');

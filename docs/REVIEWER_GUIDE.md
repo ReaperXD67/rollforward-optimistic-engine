@@ -53,9 +53,9 @@ To execute the same browser evidence against production:
 PLAYWRIGHT_BASE_URL=https://rollforward-engine.onrender.com npm run test:e2e
 ```
 
-`npm run check` runs ESLint, 36 deterministic unit/API tests, and both production builds. Ten Playwright scenarios exercise the guided promise, browser state, IndexedDB, deterministic contention, new commands after a refresh, quick clicks during a profile change, a reset that overtakes slower answers, multiple tabs, reduced-motion behavior, responsive overflow, and axe-core accessibility rules. GitHub Actions repeats the locked install, source/build verification, Chromium installation, and browser suite on every push. A separate pinned Google OSV workflow scans `package-lock.json` on every main push and weekly, fails on known vulnerabilities, and retains its SARIF artifact with the run.
+`npm run check` runs ESLint, a TypeScript check of the page code, 38 deterministic unit/API tests, and both production builds. Sixteen Playwright scenarios exercise the guided promise, browser state, IndexedDB, deterministic contention, new commands after a refresh, quick clicks during a profile change, a reset that overtakes slower answers or a starting guided run, a profile picked during a slow load, reset, or guided start, offline changes that keep their order across a profile change, recovery from a failed reset, multiple tabs, reduced-motion behavior, responsive overflow, and axe-core accessibility rules. GitHub Actions repeats the locked install, source/build verification, Chromium installation, and browser suite on every push. A separate pinned Google OSV workflow scans `package-lock.json` on every main push and weekly, fails on known vulnerabilities, and retains its SARIF artifact with the run.
 
-The live production deployment was verified independently: `/`, `/healthz`, and `/api/snapshot` returned `200`; browser scenario isolation was present; CSP, HSTS, frame, and MIME protections were active; and all ten Playwright journeys passed against the public URL.
+The live production deployment was verified independently: `/`, `/healthz`, and `/api/snapshot` returned `200`; browser scenario isolation was present; CSP, HSTS, frame, and MIME protections were active; and all sixteen Playwright journeys passed against the public URL.
 
 ## What I would discuss in review
 

@@ -10,6 +10,12 @@ import {
 import { stages } from '../../shared/stages';
 import { clearOutbox, readOutbox, writeOutbox } from '../storage/outbox';
 
+export type CreateCommand = <T extends ReleaseCommand['type']>(
+  release: Release,
+  type: T,
+  payload: Extract<ReleaseCommand, { type: T }>['payload'],
+) => ReleaseCommand;
+
 const defaultChaos: ChaosProfile = {
   seed: 43110,
   minLatencyMs: 180,
@@ -28,20 +34,26 @@ export function useRollforwardEngine() {
   const scenarioSequence = useRef(0);
   // Goes up with every reset. An answer to a request from before the reset is ignored.
   const runEpoch = useRef(0);
-  const channel = useRef<BroadcastChannel>();
+  // Goes up with every profile pick. A snapshot requested before a pick does not bring the older profile back.
+  const profilePicks = useRef(0);
+  const channel = useRef<BroadcastChannel | undefined>(undefined);
 
   useEffect(() => {
     let active = true;
     const epoch = runEpoch.current;
+    const picks = profilePicks.current;
     Promise.all([getSnapshot(), readOutbox()])
       .then(([snapshot, persistedMutations]) => {
         if (!active || epoch !== runEpoch.current) return;
-        setChaosState(snapshot.chaos);
+        const picked = picks !== profilePicks.current;
+        if (!picked) setChaosState(snapshot.chaos);
         dispatch({ type: 'hydrate', snapshot });
         if (persistedMutations.length) {
-          scenarioSequence.current = Math.max(
-            ...persistedMutations.map((mutation) => mutation.command.scenarioSequence),
-          );
+          if (!picked) {
+            scenarioSequence.current = Math.max(
+              ...persistedMutations.map((mutation) => mutation.command.scenarioSequence),
+            );
+          }
           dispatch({ type: 'restore', mutations: persistedMutations });
         }
       })
@@ -56,16 +68,20 @@ export function useRollforwardEngine() {
 
   const retryLoad = useCallback(async () => {
     const epoch = runEpoch.current;
+    const picks = profilePicks.current;
     setLoadError(undefined);
     try {
       const [snapshot, persistedMutations] = await Promise.all([getSnapshot(), readOutbox()]);
       if (epoch !== runEpoch.current) return;
-      setChaosState(snapshot.chaos);
+      const picked = picks !== profilePicks.current;
+      if (!picked) setChaosState(snapshot.chaos);
       dispatch({ type: 'hydrate', snapshot });
       if (persistedMutations.length) {
-        scenarioSequence.current = Math.max(
-          ...persistedMutations.map((mutation) => mutation.command.scenarioSequence),
-        );
+        if (!picked) {
+          scenarioSequence.current = Math.max(
+            ...persistedMutations.map((mutation) => mutation.command.scenarioSequence),
+          );
+        }
         dispatch({ type: 'restore', mutations: persistedMutations });
       }
     } catch (error: unknown) {
@@ -165,12 +181,8 @@ export function useRollforwardEngine() {
     dispatch({ type: 'enqueue', command });
   }, []);
 
-  const createCommand = useCallback(
-    <T extends ReleaseCommand['type']>(
-      release: Release,
-      type: T,
-      payload: Extract<ReleaseCommand, { type: T }>['payload'],
-    ): ReleaseCommand => {
+  const createCommand = useCallback<CreateCommand>(
+    (release, type, payload) => {
       scenarioSequence.current += 1;
       return ({
         id: crypto.randomUUID(),
@@ -187,6 +199,7 @@ export function useRollforwardEngine() {
 
   const updateChaos = useCallback(async (profile: ChaosProfile) => {
     const epoch = runEpoch.current;
+    profilePicks.current += 1;
     setLoadError(undefined);
     scenarioSequence.current = 0;
     setChaosPending(true);
@@ -205,34 +218,60 @@ export function useRollforwardEngine() {
   const reset = useCallback(async () => {
     setLoadError(undefined);
     runEpoch.current += 1;
+    const epoch = runEpoch.current;
+    const picks = profilePicks.current;
     for (const timer of retryTimers.current.values()) window.clearTimeout(timer);
     retryTimers.current.clear();
     inFlight.current.clear();
     try {
       await clearOutbox();
       const snapshot = await resetScenario();
-      scenarioSequence.current = 0;
-      setChaosState(snapshot.chaos);
+      // A profile picked while the reset was on its way reached the server after it, so that profile stays.
+      if (picks === profilePicks.current) {
+        scenarioSequence.current = 0;
+        setChaosState(snapshot.chaos);
+      }
       dispatch({ type: 'reset', snapshot });
     } catch (error: unknown) {
+      // A later Reset or guided run has taken over, and only its outcome counts.
+      if (epoch !== runEpoch.current) return;
       setLoadError(error instanceof Error ? error.message : 'Unable to reset the scenario.');
+      // Answers to commands sent before the click no longer count, so the ones still open are sent again.
+      // Their idempotency keys make that safe: the server replays a finished command instead of running it twice.
+      dispatch({ type: 'resend_unsettled' });
     } finally {
-      // The reset replaces a profile change that is still on its way, so nothing waits for that any more.
-      setChaosPending(false);
+      // The reset replaces a profile change that was still on its way at the click, so nothing waits for that any more.
+      // A profile picked after the click is still awaited.
+      if (picks === profilePicks.current) setChaosPending(false);
     }
   }, []);
 
   const runGuidedScenario = useCallback(async (profile: ChaosProfile) => {
     setLoadError(undefined);
     runEpoch.current += 1;
+    const epoch = runEpoch.current;
+    const picks = profilePicks.current;
     for (const timer of retryTimers.current.values()) window.clearTimeout(timer);
     retryTimers.current.clear();
     inFlight.current.clear();
 
     try {
+      // A Reset clicked while the run is starting replaces it, so the run stops at its next answer.
       await clearOutbox();
+      if (epoch !== runEpoch.current) return;
       const snapshot = await resetScenario();
+      if (epoch !== runEpoch.current) return;
+      // A profile picked while the run is starting is the newer choice, so the run keeps its reset and stops there.
+      if (picks !== profilePicks.current) {
+        dispatch({ type: 'reset', snapshot });
+        return;
+      }
       const savedProfile = await setChaos(profile);
+      if (epoch !== runEpoch.current) return;
+      if (picks !== profilePicks.current) {
+        dispatch({ type: 'reset', snapshot });
+        return;
+      }
       scenarioSequence.current = 1;
       setChaosState(savedProfile);
       dispatch({ type: 'reset', snapshot: { ...snapshot, chaos: savedProfile } });
@@ -254,9 +293,10 @@ export function useRollforwardEngine() {
       };
       dispatch({ type: 'enqueue', command });
     } catch (error: unknown) {
+      if (epoch !== runEpoch.current) return;
       setLoadError(error instanceof Error ? error.message : 'Unable to start the guided failure scenario.');
     } finally {
-      setChaosPending(false);
+      if (epoch === runEpoch.current && picks === profilePicks.current) setChaosPending(false);
     }
   }, []);
 

@@ -10,14 +10,9 @@ import {
 import type { ChaosProfile, Release, ReleaseCommand } from '../../shared/contracts';
 import { stages } from '../../shared/stages';
 import type { EngineState } from '../domain/engine';
+import type { CreateCommand } from '../hooks/useRollforwardEngine';
 import { scenarioProfiles } from '../domain/scenarios';
 import { MutationLedger } from './MutationLedger';
-
-type CreateCommand = <T extends ReleaseCommand['type']>(
-  release: Release,
-  type: T,
-  payload: Extract<ReleaseCommand, { type: T }>['payload'],
-) => ReleaseCommand;
 
 function ReleaseCard({
   release,
