@@ -20,6 +20,23 @@ function mutation(sequence: number, status: MutationRecord['status']): MutationR
   };
 }
 
+function progressIntent(id: string, sequence: number, progress: number, createdAt: string): MutationRecord {
+  return {
+    command: {
+      id,
+      releaseId: 'rel-atlas',
+      type: 'set_progress',
+      payload: { progress },
+      actor: 'Aman Kumar',
+      createdAt,
+      scenarioSequence: sequence,
+    },
+    status: 'queued',
+    expectedVersion: 4,
+    attempts: 0,
+  };
+}
+
 describe('durable mutation outbox', () => {
   beforeEach(clearOutbox);
   afterEach(clearOutbox);
@@ -35,6 +52,22 @@ describe('durable mutation outbox', () => {
     const restored = await readOutbox();
     expect(restored).toHaveLength(2);
     expect(restored.map((entry) => entry.command.scenarioSequence)).toEqual([1, 2]);
+  });
+
+  it('restores intents in the order they were made, though a profile pick restarts their numbers', async () => {
+    // Two changes, a profile pick that starts the numbers again, then a third change.
+    await writeOutbox([
+      progressIntent('00000000-0000-4000-8000-000000000103', 1, 68, '2026-09-03T00:00:01.000Z'),
+      progressIntent('00000000-0000-4000-8000-000000000102', 2, 78, '2026-09-03T00:00:02.000Z'),
+      progressIntent('00000000-0000-4000-8000-000000000101', 1, 88, '2026-09-03T00:00:03.000Z'),
+    ]);
+
+    const restored = await readOutbox();
+    expect(restored.map((entry) => entry.command.payload)).toEqual([
+      { progress: 68 },
+      { progress: 78 },
+      { progress: 88 },
+    ]);
   });
 
   it('normalizes interrupted writes back to the queue on reload', async () => {

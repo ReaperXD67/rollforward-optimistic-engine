@@ -141,6 +141,39 @@ describe('optimistic engine', () => {
     expect(restored.ledger[0].title).toBe('Durable outbox restored');
   });
 
+  it('sends interrupted intent again under the same key after a failed reset', () => {
+    const sentId = crypto.randomUUID();
+    const waitingId = crypto.randomUUID();
+    const settledId = crypto.randomUUID();
+    let state = engineReducer(initialEngineState, { type: 'hydrate', snapshot });
+    for (const [id, progress] of [[settledId, 10], [sentId, 20], [waitingId, 30]] as const) {
+      state = engineReducer(state, { type: 'enqueue', command: command(id, progress) });
+      state = engineReducer(state, { type: 'send', mutationId: id, expectedVersion: 1 });
+    }
+    state = engineReducer(state, {
+      type: 'acknowledge',
+      mutationId: settledId,
+      replayed: false,
+      release: { ...release, progress: 10, version: 2 },
+    });
+    state = engineReducer(state, {
+      type: 'retry_wait',
+      mutationId: waitingId,
+      problem: { code: 'transient_failure', message: 'Dropped.', retryable: true },
+    });
+
+    const resent = engineReducer(state, { type: 'resend_unsettled' });
+
+    expect(resent.mutations.map((entry) => [entry.command.id, entry.status])).toEqual([
+      [settledId, 'acknowledged'],
+      [sentId, 'queued'],
+      [waitingId, 'queued'],
+    ]);
+    expect(nextSendableMutations(resent).map((entry) => entry.command.id)).toEqual([sentId]);
+    expect(resent.ledger[0].title).toBe('Interrupted intent resent');
+    expect(engineReducer(resent, { type: 'resend_unsettled' })).toBe(resent);
+  });
+
   it('merges only newer cross-tab truth', () => {
     const hydrated = engineReducer(initialEngineState, { type: 'hydrate', snapshot });
     const newer = { ...release, version: 3, progress: 70 };

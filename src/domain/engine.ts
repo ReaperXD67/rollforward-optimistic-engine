@@ -47,6 +47,7 @@ export type EngineAction =
   | { type: 'conflict'; mutationId: string; problem: ApiProblem; latest: Release }
   | { type: 'retry_wait'; mutationId: string; problem: ApiProblem }
   | { type: 'retry'; mutationId: string }
+  | { type: 'resend_unsettled' }
   | { type: 'set_online'; online: boolean }
   | { type: 'clear_settled' }
   | { type: 'reset'; snapshot: Snapshot };
@@ -301,6 +302,29 @@ export function engineReducer(state: EngineState, action: EngineAction): EngineS
       })),
       ledger: [
         event('transport', 'Retry released', 'The same idempotency key re-enters the queue.', action.mutationId),
+        ...state.ledger,
+      ],
+    };
+  }
+
+  if (action.type === 'resend_unsettled') {
+    const unsettled = state.mutations.filter(
+      (mutation) => mutation.status === 'in_flight' || mutation.status === 'retry_wait',
+    ).length;
+    if (!unsettled) return state;
+    return {
+      ...state,
+      mutations: state.mutations.map((mutation) =>
+        mutation.status === 'in_flight' || mutation.status === 'retry_wait'
+          ? { ...mutation, status: 'queued' as const }
+          : mutation,
+      ),
+      ledger: [
+        event(
+          'recovery',
+          'Interrupted intent resent',
+          `${unsettled} unsettled intent${unsettled === 1 ? '' : 's'} re-enter the queue under the same idempotency key.`,
+        ),
         ...state.ledger,
       ],
     };

@@ -13,7 +13,7 @@
 [![Verification](https://github.com/ReaperXD67/rollforward-optimistic-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/ReaperXD67/rollforward-optimistic-engine/actions/workflows/ci.yml)
 [![Dependency Security](https://github.com/ReaperXD67/rollforward-optimistic-engine/actions/workflows/dependency-security.yml/badge.svg)](https://github.com/ReaperXD67/rollforward-optimistic-engine/actions/workflows/dependency-security.yml)
 [![Production](https://img.shields.io/badge/production-live-00d084?style=flat-square&logo=render)](https://rollforward-engine.onrender.com)
-![Tests](https://img.shields.io/badge/tests-46%20passing-3157dc?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-54%20passing-3157dc?style=flat-square)
 ![Node](https://img.shields.io/badge/Node.js-24-11141a?style=flat-square&logo=nodedotjs)
 ![React](https://img.shields.io/badge/React-19-11141a?style=flat-square&logo=react)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-11141a?style=flat-square&logo=typescript)
@@ -122,7 +122,7 @@ The same suite can challenge the deployed system directly:
 PLAYWRIGHT_BASE_URL=https://rollforward-engine.onrender.com npm run test:e2e
 ```
 
-The current evidence is **36 deterministic unit/integration tests + 10 real-browser journeys**. The browser suite exercises the guided failure path, optimistic convergence, IndexedDB reload recovery, explicit conflicts, new commands after a refresh, quick clicks during a profile change, a reset that overtakes slower answers, cross-tab propagation, responsive overflow, reduced motion, and axe-core accessibility at desktop and mobile widths.
+The current evidence is **38 deterministic unit/integration tests + 16 real-browser journeys**. The browser suite exercises the guided failure path, optimistic convergence, IndexedDB reload recovery, explicit conflicts, new commands after a refresh, quick clicks during a profile change, a reset that overtakes slower answers or a starting guided run, a profile picked during a slow load, reset, or guided start, offline changes that keep their order across a profile change, recovery from a failed reset, cross-tab propagation, responsive overflow, reduced motion, and axe-core accessibility at desktop and mobile widths.
 
 GitHub Actions repeats the locked install, source verification, production builds, Chromium installation, and browser suite on every push. A separate pinned Google OSV workflow scans the lockfile on every main push and every week, fails on known vulnerabilities, and retains its SARIF evidence with the workflow run.
 
@@ -130,7 +130,7 @@ GitHub Actions repeats the locked install, source verification, production build
 
 The repository ships one deployable artifact: Express serves the compiled React client and the command API from the same origin. That keeps the content-security policy strict and the browser/API contract simple.
 
-The public Docker deployment is live at [rollforward-engine.onrender.com](https://rollforward-engine.onrender.com). Its landing page, health check, isolated API, security headers, and all ten browser journeys were verified after deployment.
+The public Docker deployment is live at [rollforward-engine.onrender.com](https://rollforward-engine.onrender.com). Its landing page, health check, isolated API, security headers, and all sixteen browser journeys were verified after deployment.
 
 - Multi-stage, non-root [`Dockerfile`](./Dockerfile)
 - Declarative Singapore-region [`render.yaml`](./render.yaml)

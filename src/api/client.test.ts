@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiProblemError, getSnapshot } from './client';
+import { getSnapshot } from './client';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -10,7 +10,7 @@ describe('API response boundary', () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('', { status: 502 }));
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(getSnapshot()).rejects.toMatchObject<ApiProblemError>({
+    await expect(getSnapshot()).rejects.toMatchObject({
       status: 502,
       problem: {
         code: 'transient_failure',
@@ -36,7 +36,7 @@ describe('API response boundary', () => {
       ),
     );
 
-    await expect(getSnapshot()).rejects.toMatchObject<ApiProblemError>({
+    await expect(getSnapshot()).rejects.toMatchObject({
       status: 200,
       problem: {
         code: 'transient_failure',
